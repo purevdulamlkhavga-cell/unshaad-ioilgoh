@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Өвлийн анхны цас — 2-р ангийн Монгол хэл</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* Зөөлөн цас будрах болон 3D товчны эффектүүд */
+    @keyframes snowFall {
+      0% { transform: translateY(-10vh) translateX(0px) rotate(0deg); opacity: 0.9; }
+      50% { transform: translateY(50vh) translateX(20px) rotate(180deg); opacity: 0.7; }
+      100% { transform: translateY(105vh) translateX(-10px) rotate(360deg); opacity: 0.2; }
+    }
+    .snowflake {
+      position: fixed;
+      top: -2rem;
+      pointer-events: none;
+      user-select: none;
+      z-index: 1;
+      animation: snowFall linear infinite;
+    }
+    .card-winter {
+      box-shadow: 0 8px 0 rgba(14, 116, 144, 0.10), 0 18px 34px rgba(15, 23, 42, 0.08);
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
+    }
+    .btn-pop {
+      box-shadow: 0 5px 0 rgba(15, 23, 42, 0.16);
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+    }
+    .btn-pop:active {
+      transform: translateY(4px);
+      box-shadow: 0 1px 0 rgba(15, 23, 42, 0.16);
+    }
+    .word-btn {
+      transition: all 0.15s ease;
+    }
+    .word-btn:hover {
+      transform: translateY(-2px) scale(1.03);
+    }
+    .blank-slot {
+      min-width: 7.5rem;
+      transition: all 0.15s ease;
+    }
+    /* Конфетти анимейшн */
+    @keyframes confettiFall {
+      0% { transform: translateY(-10vh) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(105vh) rotate(720deg); opacity: 0.85; }
+    }
+    .confetti-piece {
+      position: fixed;
+      top: -1rem;
+      width: 12px;
+      height: 16px;
+      border-radius: 3px;
+      z-index: 60;
+      pointer-events: none;
+      animation: confettiFall linear forwards;
+    }
+    /* A4 хэвлэх горим */
+    @media print {
+      .no-print, .snowflake, .confetti-piece { display: none !important; }
+      body { background: #ffffff !important; color: #0f172a !important; }
+      .card-winter { box-shadow: none !important; border: 1.5px solid #94a3b8 !important; break-inside: avoid; }
+      header { position: static !important; border-bottom: 2px solid #cbd5e1 !important; }
+      @page { size: A4; margin: 12mm; }
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-sky-100 via-white to-cyan-100 text-slate-800 antialiased relative overflow-x-hidden">
+  <!-- Чимэглэлийн зөөлөн цасан ширхэгүүд -->
+  <div id="snowLayer" class="no-print" aria-hidden="true"></div>
+  <!-- Баярын конфетти давхарга -->
+  <div id="confettiLayer" class="no-print" aria-hidden="true"></div>
+
+  <!-- Дээд удирдлагын хэсэг -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b-4 border-sky-200 shadow-sm">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br from-sky-400 to-blue-600 text-white flex items-center justify-center text-3xl shadow-md" aria-hidden="true">
+          ☃️
+        </div>
+        <div>
+          <h1 class="text-xl sm:text-3xl font-black text-sky-950 tracking-tight leading-tight">
+            Өвлийн анхны цас
+          </h1>
+          <p class="text-xs sm:text-base font-semibold text-sky-700">
+            2 дугаар ангийн Монгол хэл • Интерактив хичээл
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3 flex-wrap">
+        <!-- Цуглуулсан од / онооны самбар -->
+        <div class="flex items-center gap-2 px-4 py-2 rounded-2xl bg-amber-100 border-2 border-amber-400 text-amber-950 font-extrabold text-base sm:text-lg shadow-sm">
+          <span class="text-xl">⭐</span>
+          <span>Од:</span>
+          <span id="starScore" class="text-2xl font-black text-orange-600">0</span>
+          <span class="text-sm font-bold text-amber-800">/ <span id="maxStarScore">11</span></span>
+        </div>
+
+        <button
+          type="button"
+          onclick="window.print()"
+          class="no-print btn-pop px-4 py-2.5 rounded-2xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-sm sm:text-base cursor-pointer"
+        >
+          🖨️ Хэвлэх (A4)
+        </button>
+
+        <button
+          type="button"
+          onclick="resetAll()"
+          class="no-print btn-pop px-4 py-2.5 rounded-2xl bg-orange-500 hover:bg-orange-600 text-white font-bold text-sm sm:text-base cursor-pointer"
+        >
+          🔄 Дахин эхлэх
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="relative z-10 max-w-6xl mx-auto px-4 py-6 sm:py-8 space-y-8">
+    <!-- 1. ЭХИЙН ХЭСЭГ -->
+    <section aria-labelledby="textSectionTitle" class="bg-white rounded-3xl border-4 border-sky-200 p-5 sm:p-8 card-winter space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b-2 border-sky-100 pb-4">
+        <div>
+          <span class="inline-block px-3.5 py-1 rounded-full bg-sky-100 text-sky-800 text-sm font-extrabold">
+            📖 1. Эхийн хэсэг
+          </span>
+          <h2 id="textSectionTitle" class="text-2xl sm:text-4xl font-black text-slate-900 mt-2">
+            Өвлийн анхны цас
+          </h2>
+        </div>
+        <p class="text-sm sm:text-base font-bold text-orange-700 bg-orange-100 px-4 py-2 rounded-2xl border border-orange-200 no-print">
+          👆 Өнгөтэй үгс дээр дарж үе, утгыг хараарай!
+        </p>
+      </div>
+
+      <!-- Унших эх -->
+      <p class="text-xl sm:text-2xl lg:text-[26px] leading-[1.9] font-medium text-slate-800">
+        Өглөө сэрэхэд гадаа
+        <button type="button" data-word="tsavTsagaan" onclick="showWordInfo('tsavTsagaan')" class="word-btn inline-flex items-center px-2.5 py-0.5 mx-0.5 rounded-xl bg-sky-100 hover:bg-sky-200 text-sky-950 font-extrabold border-b-4 border-sky-400 cursor-pointer">
+          цав цагаан
+        </button>
+        болжээ. Шөнөжин орсон анхны цас моддын мөчир,
+        <button type="button" data-word="baishingiin" onclick="showWordInfo('baishingiin')" class="word-btn inline-flex items-center px-2.5 py-0.5 mx-0.5 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-emerald-950 font-extrabold border-b-4 border-emerald-400 cursor-pointer">
+          байшингийн
+        </button>
+        дээврийг зөөлөн хучсан байв. Болд, Ану хоёр
+        <button type="button" data-word="dulaan" onclick="showWordInfo('dulaan')" class="word-btn inline-flex items-center px-2.5 py-0.5 mx-0.5 rounded-xl bg-orange-100 hover:bg-orange-200 text-orange-950 font-extrabold border-b-4 border-orange-400 cursor-pointer">
+          дулаан
+        </button>
+        малгай,
+        <button type="button" data-word="beeliigee" onclick="showWordInfo('beeliigee')" class="word-btn inline-flex items-center px-2.5 py-0.5 mx-0.5 rounded-xl bg-sky-100 hover:bg-sky-200 text-sky-950 font-extrabold border-b-4 border-sky-400 cursor-pointer">
+          бээлийгээ
+        </button>
+        өмсөөд гадаа гүйн гарлаа. Тэд том цасан бөмбөг
+        <button type="button" data-word="onkhruulj" onclick="showWordInfo('onkhruulj')" class="word-btn inline-flex items-center px-2.5 py-0.5 mx-0.5 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-emerald-950 font-extrabold border-b-4 border-emerald-400 cursor-pointer">
+          өнхрүүлж
+        </button>
+        , лууван хамартай хөөрхөн
+        <button type="button" data-word="tsasanKhun" onclick="showWordInfo('tsasanKhun')" class="word-btn inline-flex items-center px-2.5 py-0.5 mx-0.5 rounded-xl bg-orange-100 hover:bg-orange-200 text-orange-950 font-extrabold border-b-4 border-orange-400 cursor-pointer">
+          цасан хүн
+        </button>
+        хийв. Бяцхан шувууд модны мөчир дээр суун тэднийг сонирхон
+        <button type="button" data-word="jirgelee" onclick="showWordInfo('jirgelee')" class="word-btn inline-flex items-center px-2.5 py-0.5 mx-0.5 rounded-xl bg-sky-100 hover:bg-sky-200 text-sky-950 font-extrabold border-b-4 border-sky-400 cursor-pointer">
+          жиргэлээ
+        </button>
+        .
+      </p>
+
+      <!-- Үгийн тайлбар карт -->
+      <div id="wordCard" class="rounded-3xl bg-gradient-to-r from-sky-50 via-white to-orange-50 border-3 border-2 border-sky-300 p-5 sm:p-6">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
+          <div class="bg-white rounded-2xl p-4 border-2 border-sky-200">
+            <div class="text-xs sm:text-sm font-extrabold uppercase tracking-wide text-sky-600">Сонгосон үг</div>
+            <div id="wTitle" class="text-2xl sm:text-3xl font-black text-sky-950 mt-1">байшингийн</div>
+          </div>
+          <div class="bg-white rounded-2xl p-4 border-2 border-emerald-200">
+            <div class="text-xs sm:text-sm font-extrabold uppercase tracking-wide text-emerald-700">Үеэр тасалбал</div>
+            <div id="wSyllables" class="text-2xl sm:text-3xl font-black text-emerald-700 mt-1">бай-шин-гийн</div>
+          </div>
+          <div class="bg-white rounded-2xl p-4 border-2 border-orange-200">
+            <div class="text-xs sm:text-sm font-extrabold uppercase tracking-wide text-orange-700">Урт / хос эгшиг</div>
+            <div id="wVowels" class="text-lg sm:text-xl font-extrabold text-orange-700 mt-1">«ай» хос эгшиг, «ий» урт эгшиг</div>
+          </div>
+        </div>
+        <div class="mt-4 bg-amber-50 rounded-2xl p-4 border border-amber-200">
+          <span class="font-black text-amber-900 text-base sm:text-lg">💡 Утгын тайлбар: </span>
+          <span id="wMeaning" class="text-slate-800 text-base sm:text-lg font-semibold">Хүмүүсийн амьдардаг эсвэл хичээллэдэг олон өрөөтэй том сууц.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. ИНТЕРАКТИВ ДАСГАЛ 1: Уншиж ойлгох асуултууд -->
+    <section aria-labelledby="ex1Title" class="bg-white rounded-3xl border-4 border-emerald-200 p-5 sm:p-8 card-winter space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <span class="inline-block px-3.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-sm font-extrabold">
+            ✅ 2. Интерактив дасгал 1
+          </span>
+          <h2 id="ex1Title" class="text-2xl sm:text-3xl font-black text-slate-900 mt-2">
+            Уншиж ойлгох асуултууд
+          </h2>
+        </div>
+        <span class="text-sm sm:text-base font-extrabold text-emerald-800 bg-emerald-50 px-3.5 py-1.5 rounded-2xl border border-emerald-200">
+          Зөв хариу бүр +1 ⭐
+        </span>
+      </div>
+
+      <div id="ex1List" class="space-y-5"></div>
+    </section>
+
+    <!-- 3. ИНТЕРАКТИВ ДАСГАЛ 2: Үгийг үеэр зөв таслаарай -->
+    <section aria-labelledby="ex2Title" class="bg-white rounded-3xl border-4 border-orange-200 p-5 sm:p-8 card-winter space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <span class="inline-block px-3.5 py-1 rounded-full bg-orange-100 text-orange-800 text-sm font-extrabold">
+            ✂️ 3. Интерактив дасгал 2
+          </span>
+          <h2 id="ex2Title" class="text-2xl sm:text-3xl font-black text-slate-900 mt-2">
+            Үгийг үеэр зөв таслаарай
+          </h2>
+        </div>
+        <span class="text-sm sm:text-base font-extrabold text-orange-800 bg-orange-50 px-3.5 py-1.5 rounded-2xl border border-orange-200">
+          Зөв хариу бүр +1 ⭐
+        </span>
+      </div>
+
+      <div id="ex2List" class="grid grid-cols-1 md:grid-cols-2 gap-5"></div>
+    </section>
+
+    <!-- 4. ИНТЕРАКТИВ ДАСГАЛ 3: Хоосон зай нөхөж өгүүлбэр бүтээх -->
+    <section aria-labelledby="ex3Title" class="bg-white rounded-3xl border-4 border-sky-300 p-5 sm:p-8 card-winter space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <span class="inline-block px-3.5 py-1 rounded-full bg-sky-100 text-sky-800 text-sm font-extrabold">
+            🧩 4. Интерактив дасгал 3
+          </span>
+          <h2 id="ex3Title" class="text-2xl sm:text-3xl font-black text-slate-900 mt-2">
+            Эхийн дагуу хоосон зайг нөхөж өгүүлбэр бүтээгээрэй
+          </h2>
+        </div>
+        <span class="text-sm sm:text-base font-extrabold text-sky-800 bg-sky-50 px-3.5 py-1.5 rounded-2xl border border-sky-200">
+          Нийт +4 ⭐
+        </span>
+      </div>
+
+      <!-- Үгийн сан -->
+      <div class="bg-sky-50 rounded-3xl p-4 sm:p-5 border-2 border-sky-200 space-y-3">
+        <div class="text-sm sm:text-base font-extrabold text-sky-900">
+          👇 Үгийн сан: Эхлээд үг дээр дарж сонгоод, дараа нь хоосон зайд байрлуулаарай.
+        </div>
+        <div id="wordBank" class="flex flex-wrap gap-3"></div>
+      </div>
+
+      <!-- 4 өгүүлбэр -->
+      <div id="ex3Sentences" class="space-y-4"></div>
+
+      <div class="flex flex-wrap items-center gap-4 pt-2 no-print">
+        <button
+          type="button"
+          onclick="checkExercise3()"
+          class="btn-pop px-8 py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-lg sm:text-xl cursor-pointer"
+        >
+          ✔️ Шалгах
+        </button>
+        <button
+          type="button"
+          onclick="clearExercise3()"
+          class="btn-pop px-5 py-3.5 rounded-2xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-base sm:text-lg cursor-pointer"
+        >
+          🧹 Цэвэрлэх
+        </button>
+        <p id="ex3Feedback" class="text-base sm:text-lg font-extrabold text-slate-700"></p>
+      </div>
+    </section>
+
+    <!-- Багш/эцэг эхэд зориулсан хэвлэх тэмдэглэл -->
+    <footer class="text-center text-sm sm:text-base font-semibold text-sky-900/75 pb-6">
+      Сурагчийн нэр: __________________ &nbsp; | &nbsp; Анги: 2-р анги &nbsp; | &nbsp; Огноо: __________________
+    </footer>
+  </main>
+
+  <!-- Урам өгөх мессежийн хайрцаг (alert() ашиглахгүй) -->
+  <div id="toastBox" class="hidden fixed bottom-5 right-5 z-50 max-w-sm rounded-3xl bg-slate-900 text-white px-5 py-4 shadow-2xl border-4 border-amber-400 no-print">
+    <div class="flex items-start gap-3">
+      <span id="toastIcon" class="text-3xl">🌟</span>
+      <div>
+        <div id="toastTitle" class="text-lg font-black text-amber-300">Маш сайн!</div>
+        <div id="toastText" class="text-sm sm:text-base text-slate-100 mt-0.5 font-medium"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. Онцлох үгсийн тайлбар өгөгдөл
+    // =========================================================================
+    const WORD_INFO = {
+      tsavTsagaan: {
+        title: 'цав цагаан',
+        syllables: 'цав  ца-гаан',
+        vowels: '«аа» урт эгшиг',
+        meaning: 'Ямар ч толбогүй, маш цэвэрхэн, нүд гялбам цагаан өнгөтэй.',
+      },
+      baishingiin: {
+        title: 'байшингийн',
+        syllables: 'бай-шин-гийн',
+        vowels: '«ай» хос эгшиг, «ий» урт эгшиг',
+        meaning: 'Хүмүүсийн амьдардаг эсвэл хичээллэдэг олон өрөөтэй том сууц.',
+      },
+      dulaan: {
+        title: 'дулаан',
+        syllables: 'ду-лаан',
+        vowels: '«аа» урт эгшиг',
+        meaning: 'Даарахгүй, биед эвтэйхэн, халуун дулаан мэдрэмж төрүүлэх.',
+      },
+      beeliigee: {
+        title: 'бээлийгээ',
+        syllables: 'бээ-лий-гээ',
+        vowels: '«ээ» урт эгшиг, «ий» урт эгшиг',
+        meaning: 'Өвлийн хүйтэнд гараа дааруулахгүй байх гэж өмсдөг хувцас.',
+      },
+      onkhruulj: {
+        title: 'өнхрүүлж',
+        syllables: 'өнх-рүүлж',
+        vowels: '«үү» урт эгшиг',
+        meaning: 'Бөөрөнхий зүйлийг газар дээгүүр эргэлдүүлэн түлхэж явах.',
+      },
+      tsasanKhun: {
+        title: 'цасан хүн',
+        syllables: 'ца-сан  хүн',
+        vowels: 'Бүгд богино эгшигтэй',
+        meaning: 'Цасыг бөөрөнхийлөн давхарлаж хийсэн хүүхдийн хөөрхөн тоглоом.',
+      },
+      jirgelee: {
+        title: 'жиргэлээ',
+        syllables: 'жир-гэ-лээ',
+        vowels: '«ээ» урт эгшиг',
+        meaning: 'Бяцхан шувууд уянгалаг, хөгжилтэй дуугаар дуугарч донгодох.',
+      },
+    };
+
+    function showWordInfo(key) {
+      const info = WORD_INFO[key];
+      if (!info) return;
+      document.getElementById('wTitle').textContent = info.title;
+      document.getElementById('wSyllables').textContent = info.syllables;
+      document.getElementById('wVowels').textContent = info.vowels;
+      document.getElementById('wMeaning').textContent = info.meaning;
+
+      document.querySelectorAll('[data-word]').forEach((btn) => {
+        const isSelected = btn.getAttribute('data-word') === key;
+        btn.classList.toggle('ring-4', isSelected);
+        btn.classList.toggle('ring-amber-400', isSelected);
+      });
+    }
+
+    // =========================================================================
+    // 2. Дасгалын өгөгдөл
+    // =========================================================================
+    const EX1_QUESTIONS = [
+      {
+        id: 'q1',
+        question: '1. Анхны цас юуг хучсан бэ?',
+        options: [
+          'Моддын мөчир, байшингийн дээврийг',
+          'Цэцэрлэгийн сандал, тоглоомыг',
+          'Уул, голын эргийг',
+        ],
+        correct: 0,
+      },
+      {
+        id: 'q2',
+        question: '2. Болд, Ану хоёр юу хийсэн бэ?',
+        options: [
+          'Чаргаар уралдаж тоглосон',
+          'Лууван хамартай цасан хүн хийсэн',
+          'Бяцхан шувуудад байшин барьсан',
+        ],
+        correct: 1,
+      },
+      {
+        id: 'q3',
+        question: '3. Шувууд юу хийж байсан бэ?',
+        options: [
+          'Газар дээгүүр будаа түүж байсан',
+          'Тэнгэр өөд өндөрт нисэж байсан',
+          'Модны мөчир дээр суун сонирхон жиргэж байсан',
+        ],
+        correct: 2,
+      },
+    ];
+
+    const EX2_WORDS = [
+      {
+        id: 's1',
+        word: 'бээлийгээ',
+        options: ['бээ-лий-гээ', 'бэ-элий-гээ', 'бээл-ийгээ'],
+        correct: 'бээ-лий-гээ',
+      },
+      {
+        id: 's2',
+        word: 'өнхрүүлж',
+        options: ['ө-нхрүүлж', 'өнх-рүүлж', 'өнхр-үүлж'],
+        correct: 'өнх-рүүлж',
+      },
+      {
+        id: 's3',
+        word: 'байшингийн',
+        options: ['ба-йшин-гийн', 'байш-ин-гийн', 'бай-шин-гийн'],
+        correct: 'бай-шин-гийн',
+      },
+      {
+        id: 's4',
+        word: 'жиргэлээ',
+        options: ['жир-гэ-лээ', 'жирг-эл-ээ', 'жи-ргэ-лээ'],
+        correct: 'жир-гэ-лээ',
+      },
+    ];
+
+    const WORD_BANK = ['цагаан', 'дулаан', 'лууван', 'шувууд'];
+    const EX3_SENTENCES = [
+      { id: 'b1', before: 'Өглөө сэрэхэд гадаа цав', after: 'болжээ.', correct: 'цагаан' },
+      { id: 'b2', before: 'Болд, Ану хоёр', after: 'малгай, бээлийгээ өмслөө.', correct: 'дулаан' },
+      { id: 'b3', before: 'Тэд', after: 'хамартай хөөрхөн цасан хүн хийв.', correct: 'лууван' },
+      { id: 'b4', before: 'Бяцхан', after: 'модны мөчир дээр суун жиргэлээ.', correct: 'шувууд' },
+    ];
+
+    // Оноо ба төлөв
+    const earnedStars = new Set();
+    let selectedBankWord = null;
+    const filledBlanks = {}; // { b1: 'цагаан', ... }
+
+    function updateStarDisplay() {
+      document.getElementById('starScore').textContent = String(earnedStars.size);
+    }
+
+    // =========================================================================
+    // 3. Дасгал 1, 2, 3 зурах функцууд
+    // =========================================================================
+    function renderExercise1() {
+      const container = document.getElementById('ex1List');
+      container.innerHTML = EX1_QUESTIONS.map((q) => `
+        <div id="box_${q.id}" class="rounded-3xl border-2 border-slate-200 bg-emerald-50/40 p-5 space-y-3">
+          <h3 class="text-lg sm:text-xl font-extrabold text-slate-900">${q.question}</h3>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            ${q.options.map((opt, idx) => `
+              <button
+                type="button"
+                onclick="checkEx1('${q.id}', ${idx}, this)"
+                class="btn-pop px-4 py-3.5 rounded-2xl bg-white hover:bg-emerald-100 border-2 border-emerald-200 text-left text-base sm:text-lg font-bold text-slate-800 cursor-pointer"
+              >
+                ${opt}
+              </button>
+            `).join('')}
+          </div>
+          <p id="msg_${q.id}" class="text-base font-extrabold"></p>
+        </div>
+      `).join('');
+    }
+
+    function checkEx1(qId, choiceIdx, btnEl) {
+      const q = EX1_QUESTIONS.find((item) => item.id === qId);
+      const box = document.getElementById('box_' + qId);
+      const msg = document.getElementById('msg_' + qId);
+      if (!q || !box || !msg) return;
+
+      box.querySelectorAll('button').forEach((b) => {
+        b.classList.remove('bg-emerald-500', 'text-white', 'border-emerald-700', 'bg-rose-100', 'border-rose-400', 'text-rose-900');
+      });
+
+      if (choiceIdx === q.correct) {
+        btnEl.classList.add('bg-emerald-500', 'text-white', 'border-emerald-700');
+        box.classList.add('border-emerald-500', 'bg-emerald-50');
+        msg.className = 'text-base sm:text-lg font-extrabold text-emerald-700';
+        msg.textContent = '🎉 Яг зөв! Чи +1 од авлаа!';
+        if (!earnedStars.has(qId)) {
+          earnedStars.add(qId);
+          updateStarDisplay();
+          showToast('⭐', 'Мундаг байна!', 'Уншиж ойлгох асуултад зөв хариулж +1 од авлаа.');
+        }
+      } else {
+        btnEl.classList.add('bg-rose-100', 'border-rose-400', 'text-rose-900');
+        msg.className = 'text-base sm:text-lg font-extrabold text-orange-700';
+        msg.textContent = '💪 Дахиад нэг оролдоорой! Эхийн хэсгээс шалгаж үзээрэй.';
+        showToast('💡', 'Дахин оролдоорой', 'Дээрх эхээ анхааралтай уншаад дахин сонгоорой.');
+      }
+    }
+
+    function renderExercise2() {
+      const container = document.getElementById('ex2List');
+      container.innerHTML = EX2_WORDS.map((item) => `
+        <div id="box_${item.id}" class="rounded-3xl border-2 border-slate-200 bg-orange-50/40 p-5 space-y-3">
+          <div class="text-xl sm:text-2xl font-black text-slate-900">
+            Үг: <span class="text-orange-600">${item.word}</span>
+          </div>
+          <div class="flex flex-col gap-2.5">
+            ${item.options.map((opt) => `
+              <button
+                type="button"
+                onclick="checkEx2('${item.id}', '${opt}', this)"
+                class="btn-pop px-4 py-3 rounded-2xl bg-white hover:bg-orange-100 border-2 border-orange-200 text-lg sm:text-xl font-extrabold text-slate-800 text-left cursor-pointer"
+              >
+                ${opt}
+              </button>
+            `).join('')}
+          </div>
+          <p id="msg_${item.id}" class="text-base font-extrabold"></p>
+        </div>
+      `).join('');
+    }
+
+    function checkEx2(itemId, choice, btnEl) {
+      const item = EX2_WORDS.find((w) => w.id === itemId);
+      const box = document.getElementById('box_' + itemId);
+      const msg = document.getElementById('msg_' + itemId);
+      if (!item || !box || !msg) return;
+
+      box.querySelectorAll('button').forEach((b) => {
+        b.classList.remove('bg-emerald-500', 'text-white', 'border-emerald-700', 'bg-rose-100', 'border-rose-400', 'text-rose-900');
+      });
+
+      if (choice === item.correct) {
+        btnEl.classList.add('bg-emerald-500', 'text-white', 'border-emerald-700');
+        box.classList.add('border-emerald-500', 'bg-emerald-50');
+        msg.className = 'text-base sm:text-lg font-extrabold text-emerald-700';
+        msg.textContent = `✅ Зөв тасаллаа: ${item.correct} (+1 ⭐)`;
+        if (!earnedStars.has(itemId)) {
+          earnedStars.add(itemId);
+          updateStarDisplay();
+          showToast('⭐', 'Баяр хүргэе!', `«${item.word}» үгийг зөв тасаллаа.`);
+        }
+      } else {
+        btnEl.classList.add('bg-rose-100', 'border-rose-400', 'text-rose-900');
+        msg.className = 'text-base sm:text-lg font-extrabold text-orange-700';
+        msg.textContent = '🤔 Арай өөр байна. Эгшгээ тоолж дахин оролдоорой!';
+      }
+    }
+
+    function renderExercise3() {
+      const bankEl = document.getElementById('wordBank');
+      bankEl.innerHTML = WORD_BANK.map((word) => {
+        const isSelected = selectedBankWord === word;
+        return `
+          <button
+            type="button"
+            onclick="selectBankWord('${word}')"
+            class="btn-pop px-5 py-2.5 rounded-2xl font-black text-lg sm:text-xl border-2 cursor-pointer ${
+              isSelected
+                ? 'bg-orange-500 text-white border-orange-700 scale-105'
+                : 'bg-white hover:bg-amber-100 text-sky-950 border-sky-300'
+            }"
+          >
+            ${word}
+          </button>
+        `;
+      }).join('');
+
+      const listEl = document.getElementById('ex3Sentences');
+      listEl.innerHTML = EX3_SENTENCES.map((s, idx) => {
+        const val = filledBlanks[s.id] || '';
+        return `
+          <div id="row_${s.id}" class="rounded-3xl border-2 border-slate-200 bg-slate-50/70 p-4 sm:p-5 text-lg sm:text-2xl font-bold text-slate-800 flex flex-wrap items-center gap-2">
+            <span class="text-sky-600 font-black mr-1">${idx + 1}.</span>
+            <span>${s.before}</span>
+            <button
+              type="button"
+              onclick="placeWord('${s.id}')"
+              class="blank-slot inline-flex items-center justify-center px-4 py-1.5 rounded-2xl border-3 border-2 border-dashed ${
+                val
+                  ? 'bg-amber-100 border-amber-500 text-amber-950 font-black'
+                  : 'bg-white border-sky-400 text-sky-500 font-extrabold'
+              } cursor-pointer"
+            >
+              ${val || '________'}
+            </button>
+            <span>${s.after}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function selectBankWord(word) {
+      selectedBankWord = selectedBankWord === word ? null : word;
+      renderExercise3();
+    }
+
+    function placeWord(blankId) {
+      if (selectedBankWord) {
+        filledBlanks[blankId] = selectedBankWord;
+        selectedBankWord = null;
+      } else if (filledBlanks[blankId]) {
+        delete filledBlanks[blankId];
+      } else {
+        showToast('👆', 'Үг сонгоорой', 'Эхлээд дээрх үгийн сангаас үг дээр дараарай.');
+      }
+      renderExercise3();
+    }
+
+    function checkExercise3() {
+      let correctCount = 0;
+      EX3_SENTENCES.forEach((s) => {
+        const row = document.getElementById('row_' + s.id);
+        if (!row) return;
+        row.classList.remove('border-emerald-500', 'bg-emerald-50', 'border-rose-400', 'bg-rose-50');
+        if (filledBlanks[s.id] === s.correct) {
+          correctCount++;
+          row.classList.add('border-emerald-500', 'bg-emerald-50');
+          earnedStars.add(s.id);
+        } else {
+          row.classList.add('border-rose-400', 'bg-rose-50');
+        }
+      });
+
+      updateStarDisplay();
+      const fb = document.getElementById('ex3Feedback');
+      if (correctCount === EX3_SENTENCES.length) {
+        fb.className = 'text-lg sm:text-xl font-black text-emerald-700';
+        fb.textContent = '🎉 Бүгд зөв! Гайхалтай, баяр хүргэе!';
+        launchConfetti();
+        showToast('🏆', 'Бүгдийг нь зөв хийлээ!', 'Чи өнөөдрийн хичээлдээ маш сайн оролцлоо.');
+      } else {
+        fb.className = 'text-base sm:text-lg font-extrabold text-orange-700';
+        fb.textContent = `${correctCount} / ${EX3_SENTENCES.length} зөв байна. Улаанаар тодруулсан өгүүлбэрээ дахин шалгаарай.`;
+      }
+    }
+
+    function clearExercise3() {
+      Object.keys(filledBlanks).forEach((k) => delete filledBlanks[k]);
+      selectedBankWord = null;
+      document.getElementById('ex3Feedback').textContent = '';
+      renderExercise3();
+    }
+
+    // =========================================================================
+    // 4. Туслах функцууд (Мессеж, Цас, Конфетти, Дахин эхлэх)
+    // =========================================================================
+    let toastTimer = null;
+    function showToast(icon, title, text) {
+      const box = document.getElementById('toastBox');
+      document.getElementById('toastIcon').textContent = icon;
+      document.getElementById('toastTitle').textContent = title;
+      document.getElementById('toastText').textContent = text;
+      box.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => box.classList.add('hidden'), 3000);
+    }
+
+    function resetAll() {
+      earnedStars.clear();
+      updateStarDisplay();
+      clearExercise3();
+      renderExercise1();
+      renderExercise2();
+      showWordInfo('baishingiin');
+      showToast('🔄', 'Дахин эхэллээ', 'Бүх дасгал, оноог шинэчиллээ.');
+    }
+
+    function initSnowflakes() {
+      const layer = document.getElementById('snowLayer');
+      if (!layer) return;
+      const icons = ['❄️', '❅', '❆'];
+      for (let i = 0; i < 16; i++) {
+        const el = document.createElement('span');
+        el.className = 'snowflake text-sky-400/70';
+        el.textContent = icons[i % icons.length];
+        el.style.left = Math.random() * 100 + 'vw';
+        el.style.fontSize = (14 + Math.random() * 18) + 'px';
+        el.style.animationDuration = (9 + Math.random() * 10) + 's';
+        el.style.animationDelay = (-Math.random() * 15) + 's';
+        layer.appendChild(el);
+      }
+    }
+
+    function launchConfetti() {
+      const layer = document.getElementById('confettiLayer');
+      if (!layer) return;
+      const colors = ['#f97316', '#0ea5e9', '#10b981', '#facc15', '#ec4899', '#8b5cf6'];
+      for (let i = 0; i < 70; i++) {
+        const piece = document.createElement('div');
+        piece.className = 'confetti-piece';
+        piece.style.left = Math.random() * 100 + 'vw';
+        piece.style.backgroundColor = colors[i % colors.length];
+        piece.style.animationDuration = (2.2 + Math.random() * 2) + 's';
+        piece.style.animationDelay = (Math.random() * 0.6) + 's';
+        layer.appendChild(piece);
+        setTimeout(() => piece.remove(), 4600);
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initSnowflakes();
+      showWordInfo('baishingiin');
+      renderExercise1();
+      renderExercise2();
+      renderExercise3();
+      updateStarDisplay();
+    });
+  </script>
+</body>
+</html>
